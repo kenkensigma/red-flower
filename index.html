@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red Lily</title>
+<style>
+html,body{margin:0;height:100%;background:#050406;overflow:hidden;color-scheme:dark}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#caption{position:fixed;left:0;right:0;bottom:56px;margin:0;text-align:center;color:#f4f1ea;font:italic 20px Georgia,serif;pointer-events:none}
+#ulang,#musik{position:fixed;background:rgba(12,6,10,.55);color:#f2d8de;border:1px solid #6e3542;border-radius:20px;padding:6px 16px;font:14px Georgia,serif;cursor:pointer}
+#ulang{left:50%;bottom:14px;transform:translateX(-50%);color:#cfe3c4;border-color:#52654d}
+#musik{top:14px;right:14px;font-size:13px;padding:6px 14px}
+
+/* tombol surat kecil di pojok kiri atas */
+#suratBtn{position:fixed;top:14px;left:14px;width:54px;height:38px;padding:0;border:none;background:none;cursor:pointer;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6));animation:apung 3.2s ease-in-out infinite;transition:transform .2s}
+#suratBtn:hover{transform:scale(1.08)}
+#suratBtn svg{display:block;width:100%;height:100%}
+@keyframes apung{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+
+/* overlay & animasi buka surat */
+#suratOverlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,3,6,.72);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:20}
+#suratOverlay.tampil{opacity:1;pointer-events:auto}
+.amplop-wrap{position:relative;width:min(320px,84vw);height:210px;perspective:900px;transform:scale(.82) translateY(20px);transition:transform .55s cubic-bezier(.22,1,.36,1)}
+#suratOverlay.tampil .amplop-wrap{transform:scale(1) translateY(0)}
+#suratOverlay.buka .amplop-wrap{transform:scale(1) translateY(74px)}
+
+.amplop-belakang{position:absolute;inset:0;background:#d8cbb2;border:1px solid #b5a486;border-radius:8px;box-shadow:0 20px 48px rgba(0,0,0,.65);z-index:1}
+.kertas{position:absolute;left:14px;right:14px;bottom:14px;height:184px;background:linear-gradient(180deg,#fbf6ea,#efe5cf);border:1px solid #d5c5a3;border-radius:6px;padding:18px 20px;box-sizing:border-box;color:#3b2626;font-family:Georgia,serif;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 20px rgba(0,0,0,.22);transform:translateY(0) scaleY(.92);opacity:0;z-index:2;transition:transform .65s cubic-bezier(.22,1,.36,1) .28s,height .65s cubic-bezier(.22,1,.36,1) .28s,opacity .3s ease .22s}
+#suratOverlay.buka .kertas{transform:translateY(-118px) scaleY(1);height:252px;opacity:1;z-index:4}
+.kertas-tutup{position:absolute;top:8px;right:10px;background:none;border:none;color:#8c6b6b;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+.kertas-tutup:hover{color:#9e1b32}
+.kertas-salam{font-style:italic;font-size:15px;color:#8a2338;margin:0 0 8px}
+.kertas-isi{font-size:14.5px;line-height:1.6;margin:0;color:#3a2727;white-space:pre-line}
+.kertas-dari{font-style:italic;font-size:13.5px;color:#7a4b4b;text-align:right;margin:10px 0 0}
+
+.amplop-depan{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:8px;overflow:hidden}
+.amplop-depan::before{content:"";position:absolute;inset:0;background:#ede2cb;clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);border-radius:8px}
+.amplop-depan::after{content:"";position:absolute;inset:0;background:#e3d6bc;clip-path:polygon(0 100%,50% 48%,100% 100%);border-top:1px solid #cbb998}
+
+.tutup-atas{position:absolute;top:0;left:0;right:0;height:122px;background:#f3ead6;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top center;transform:rotateX(0deg);transition:transform .55s cubic-bezier(.4,0,.2,1),z-index 0s linear .25s;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+#suratOverlay.buka .tutup-atas{transform:rotateX(175deg);z-index:1;transition:transform .55s cubic-bezier(.4,0,.2,1),z-index 0s linear .22s}
+
+.segel{position:absolute;left:50%;top:106px;transform:translate(-50%,-50%) scale(1);width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6b81,#b0142e 65%,#6b091a);box-shadow:0 3px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#ffdce2;font-size:15px;z-index:6;pointer-events:none;transition:transform .3s ease,opacity .25s ease}
+#suratOverlay.buka .segel{transform:translate(-50%,-50%) scale(1.25);opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<p id="caption">A lily made of “I love you” in many languages</p>
+<button id="ulang">Mekarkan lagi</button>
+<button id="musik" aria-label="Putar atau jeda musik">♪ Putar musik</button>
+<button id="suratBtn" aria-label="Buka surat kecil" title="Buka surat">
+  <svg viewBox="0 0 54 38" aria-hidden="true">
+    <rect x="1" y="1" width="52" height="36" rx="5" fill="#efe3ca" stroke="#b9a582" stroke-width="1.5"/>
+    <path d="M2 3 L27 22 L52 3" fill="#f7efdd" stroke="#c3b08e" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M2 35 L20 18 M52 35 L34 18" stroke="#cbb896" stroke-width="1.2"/>
+    <circle cx="27" cy="20" r="6" fill="#b81734"/>
+    <text x="27" y="22.5" text-anchor="middle" font-size="7.5" fill="#ffd9e0">♥</text>
+  </svg>
+</button>
+<div id="suratOverlay" role="dialog" aria-modal="true" aria-label="Surat kecil">
+  <div class="amplop-wrap">
+    <div class="amplop-belakang"></div>
+    <div class="kertas">
+      <button class="kertas-tutup" id="tutupSurat" aria-label="Tutup surat">&times;</button>
+      <div>
+        <div class="kertas-salam" id="suratSalam"></div>
+        <p class="kertas-isi" id="suratIsi"></p>
+      </div>
+      <div class="kertas-dari" id="suratDari"></div>
+    </div>
+    <div class="amplop-depan"></div>
+    <div class="tutup-atas"></div>
+    <div class="segel">♥</div>
+  </div>
+</div>
+<audio id="bgm" src="love.mp3" loop preload="auto"></audio>
+<script>
+const teks=["Aku cinta kamu","Abdi bogoh ka anjeun","Aku tresno kowe","I love you","Te amo","Je t’aime","Ti amo","Ich liebe dich","愛してる","사랑해","我爱你","Я тебя люблю","أحبك","मैं तुमसे प्यार करता हूँ","ฉันรักคุณ","Eu te amo","Seni seviyorum","Mahal kita","Aloha wau iā ‘oe","Σ’ αγαπώ","Kocham cię","Saya cinta padamu"];
+const c=document.getElementById('c'),g=c.getContext('2d');
+let W,H,D;
+function ukur(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D}
+addEventListener('resize',ukur);ukur();
+
+// ---------- musik latar ----------
+const bgm=document.getElementById('bgm'),btnMusik=document.getElementById('musik');
+bgm.volume=0.7;
+let musikAktif=true;
+function perbaruiBtnMusik(){
+  if(!musikAktif)btnMusik.textContent='♪ Musik: Mati';
+  else if(bgm.paused)btnMusik.textContent='♪ Putar musik';
+  else btnMusik.textContent='♪ Musik: Nyala';
+}
+function cobaPutar(){
+  if(!musikAktif||!bgm.paused)return;
+  const p=bgm.play();
+  if(p&&p.then)p.then(perbaruiBtnMusik).catch(perbaruiBtnMusik);
+}
+bgm.addEventListener('play',perbaruiBtnMusik);
+bgm.addEventListener('pause',perbaruiBtnMusik);
+btnMusik.onclick=()=>{
+  if(bgm.paused){musikAktif=true;cobaPutar()}
+  else{musikAktif=false;bgm.pause()}
+  perbaruiBtnMusik();
+};
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>cobaPutar(),{passive:true}));
+cobaPutar();
+
+// ---------- surat kecil ----------
+const SURAT_UNTUK="For You,";
+const SURAT_ISI=[
+  "Out of all the words in the world,",
+  "every petal blooms just to say",
+  "how much I love you."
+];
+const SURAT_DARI="— Always yours";
+document.getElementById('suratSalam').textContent=SURAT_UNTUK;
+document.getElementById('suratIsi').textContent=SURAT_ISI.join('\n');
+document.getElementById('suratDari').textContent=SURAT_DARI;
+const suratOverlay=document.getElementById('suratOverlay');
+let suratTimer=null;
+function bukaSurat(){
+  cobaPutar();
+  clearTimeout(suratTimer);
+  suratOverlay.classList.add('tampil');
+  suratTimer=setTimeout(()=>suratOverlay.classList.add('buka'),60);
+}
+function tutupSurat(){
+  clearTimeout(suratTimer);
+  suratOverlay.classList.remove('buka');
+  suratTimer=setTimeout(()=>suratOverlay.classList.remove('tampil'),480);
+}
+document.getElementById('suratBtn').onclick=bukaSurat;
+document.getElementById('tutupSurat').onclick=tutupSurat;
+suratOverlay.onclick=e=>{if(e.target===suratOverlay)tutupSurat()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&suratOverlay.classList.contains('tampil'))tutupSurat()});
+
+// gambar tiap kata sekali saja (sprite), lalu dipakai ulang agar lancar
+const warna=['#5e0a18','#961428','#cc2038','#f03850','#ff7888', // 0-4 merah
+  '#c9dc8a','#4f7d45','#78a862','#f0a030','#d9e8a8'];          // kuning-hijau, batang, daun, serbuk, putik
+const sprite=warna.map(w=>teks.map(t=>{
+  const s=document.createElement('canvas'),x=s.getContext('2d');
+  x.font='30px Georgia,serif';s.width=Math.ceil(x.measureText(t).width)+4;s.height=42;
+  x.font='30px Georgia,serif';x.textBaseline='middle';x.fillStyle=w;x.fillText(t,2,21);return s;
+}));
+
+const acak=(a=0,b=1)=>a+Math.random()*(b-a);
+const campur=(a,b,k)=>a+(b-a)*k;
+const halus=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
+
+// ---------- spark & cahaya latar ----------
+const halo=document.createElement('canvas');halo.width=halo.height=256;
+{
+  const hx=halo.getContext('2d'),gr=hx.createRadialGradient(128,128,4,128,128,128);
+  gr.addColorStop(0,'rgba(170,22,48,0.28)');
+  gr.addColorStop(.45,'rgba(90,10,28,0.12)');
+  gr.addColorStop(1,'rgba(5,4,6,0)');
+  hx.fillStyle=gr;hx.fillRect(0,0,256,256);
+}
+const sparkSpr=['#ffd6e0','#ff6b81','#ff9aa8','#ffe6b3'].map(col=>{
+  const s=document.createElement('canvas');s.width=s.height=28;
+  const x=s.getContext('2d'),gr=x.createRadialGradient(14,14,0,14,14,14);
+  gr.addColorStop(0,'#ffffff');gr.addColorStop(.22,col);gr.addColorStop(.55,col+'44');gr.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=gr;x.fillRect(0,0,28,28);return s;
+});
+const starSpr=['#ffe5ec','#fff3d1'].map(col=>{
+  const s=document.createElement('canvas');s.width=s.height=32;
+  const x=s.getContext('2d'),gr=x.createRadialGradient(16,16,0,16,16,14);
+  gr.addColorStop(0,'#ffffff');gr.addColorStop(.3,col);gr.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=gr;x.fillRect(0,0,32,32);
+  x.fillStyle='#ffffff';
+  x.beginPath();
+  x.moveTo(16,2);x.quadraticCurveTo(17,15,30,16);
+  x.quadraticCurveTo(17,17,16,30);x.quadraticCurveTo(15,17,2,16);
+  x.quadraticCurveTo(15,15,16,2);x.fill();
+  return s;
+});
+const SPARKS=Array.from({length:70},()=>({
+  x:acak(0,1),y:acak(0,1),vy:acak(.014,.048),vx:acak(-.006,.006),
+  ayun:acak(.6,1.8),fase:acak(0,6.28),uk:acak(.28,.95),
+  spr:sparkSpr[Math.random()*sparkSpr.length|0],a:acak(.35,.85)
+}));
+const STARS=Array.from({length:32},()=>({
+  x:acak(.04,.96),y:acak(.04,.92),laju:acak(1.2,2.8),fase:acak(0,6.28),
+  uk:acak(.28,.7),spr:starSpr[Math.random()*starSpr.length|0]
+}));
+function gambarSpark(sec,T){
+  const r=Math.min(W,H)*(.55+.06*Math.sin(sec*.9));
+  g.globalCompositeOperation='lighter';
+  g.globalAlpha=.75+.15*Math.sin(sec*.7);
+  g.drawImage(halo,W*.5-r,H*.4-r,r*2,r*2);
+  const inFade=Math.min(1,T/2.5);
+  for(const s of SPARKS){
+    const y=((s.y-sec*s.vy)%1.08+1.08)%1.08-.04;
+    const x=((s.x+sec*s.vx+Math.sin(sec*s.ayun+s.fase)*.022)%1.06+1.06)%1.06-.03;
+    const kedip=.45+.55*Math.sin(sec*3.1+s.fase);
+    const sz=28*s.uk*(.75+.25*kedip);
+    g.globalAlpha=s.a*kedip*inFade;
+    g.drawImage(s.spr,x*W-sz*.5,y*H-sz*.5,sz,sz);
+  }
+  for(const st of STARS){
+    const p=Math.max(0,Math.sin(sec*st.laju+st.fase));
+    if(p<.15)continue;
+    const k=p*p,sz=32*st.uk*(.6+.6*k);
+    g.globalAlpha=.85*k*inFade;
+    g.drawImage(st.spr,st.x*W-sz*.5,st.y*H-sz*.5,sz,sz);
+  }
+  g.globalCompositeOperation='source-over';
+}
+
+// ---------- bentuk bunga ----------
+const N=30;
+const kelopak=[];
+for(let i=0;i<6;i++){
+  const dalam=i%2;
+  kelopak.push({az:i*Math.PI/3+.25,dalam,L:dalam?1.72:1.82,lebar:dalam?.53:.39,tabel:[]});
+}
+// garis tengah kelopak: b=0 kuncup, b=1 mekar penuh (ujung melengkung ke belakang)
+function hitungTabel(k,b){
+  const a0=campur(k.dalam?.16:.27,k.dalam?.55:.78,b), lengkung=campur(-.42,k.dalam?1.35:1.6,b);
+  let r=.08,y=0;
+  for(let i=0;i<=N;i++){
+    const t=i/N,th=a0+lengkung*t*t;
+    k.tabel[i]=[r,y,th];
+    r+=Math.sin(th)*k.L/N;y+=Math.cos(th)*k.L/N;
+  }
+}
+function titik(k,t,s,b){
+  t=Math.max(0,Math.min(.999,t));
+  const f=t*N,i=f|0,q=f-i,A=k.tabel[i],B=k.tabel[i+1];
+  let r=campur(A[0],B[0],q),y=campur(A[1],B[1],q);
+  const th=campur(A[2],B[2],q);
+  const w=k.lebar*Math.pow(Math.sin(Math.PI*Math.pow(t,.85)),.8)*campur(.75,1,b)+.015;
+  // tepi terangkat (cekung), alur tengah, dan pinggiran bergelombang
+  const n=w*(.38*s*s-.09*Math.exp(-s*s*30))+.035*b*Math.sin(t*24)*s*s*s*s;
+  r-=Math.cos(th)*n;y+=Math.sin(th)*n;
+  const l=s*w,ca=Math.cos(k.az),sa=Math.sin(k.az);
+  return [r*ca-l*sa,y,r*sa+l*ca];
+}
+
+// ---------- partikel ----------
+const P=[];
+function tambah(o){
+  o.kata=Math.random()*teks.length|0;
+  o.awal=[acak(-4,4),acak(-2.5,3),acak(-2,2)];
+  o.tunda=acak(0,1.8);
+  P.push(o);
+}
+for(const k of kelopak){
+  for(let i=0;i<850;i++)tambah({jenis:0,k,t:Math.sqrt(acak(.001,1))*.99,s:acak(-1,1),uk:acak(.8,1.25)});
+  for(let i=0;i<110;i++)tambah({jenis:0,k,t:i/110,s:i%2?1:-1,uk:.8,tepi:1});   // garis tepi
+  for(let i=0;i<60;i++)tambah({jenis:0,k,t:i/60*.9,s:0,uk:.9,urat:1});         // urat tengah
+}
+const batangX=y=>.14*Math.sin(y*1.3);
+for(let i=0;i<550;i++){
+  const y=acak(-2.9,0),a=acak(0,7),r=.05+.04*halus((y+.4)/.4);
+  tambah({jenis:1,p:[batangX(y)+Math.cos(a)*r,y,Math.sin(a)*r],arah:[0,.1,0],w:6,uk:.7});
+}
+// daun panjang dan ramping
+[[-1.05,.3,1.5],[-1.65,3.4,1.4],[-2.2,1.7,1.2]].forEach(([y0,az,L])=>{
+  for(let i=0;i<380;i++){
+    const t=Math.random(),s=acak(-1,1),l=s*.17*Math.sin(Math.PI*t),r=t*L;
+    const y=y0+t*L*.85-t*t*L*.45+Math.abs(l)*.4,ca=Math.cos(az),sa=Math.sin(az);
+    tambah({jenis:1,p:[batangX(y0)+r*ca-l*sa,y,r*sa+l*ca],arah:[ca*.11,.03,sa*.11],w:Math.abs(s)<.12?7:6,uk:.75});
+  }
+});
+// 6 benang sari + 1 putik
+for(let j=0;j<7;j++){
+  const putik=j==6,az=j*Math.PI/3+.75,jauh=putik?.08:.62,tinggi=putik?1.62:acak(1.25,1.45);
+  const pos=t=>[Math.cos(az)*jauh*t*t,tinggi*t,Math.sin(az)*jauh*t*t];
+  for(let i=0;i<55;i++)tambah({jenis:2,pos,t:i/55,w:putik?9:5,uk:.55});
+  for(let i=0;i<45;i++)tambah({jenis:2,pos,t:1,w:putik?9:8,uk:.5,
+    geser:[acak(-.09,.09)*(putik?.7:1),acak(-.035,.035),acak(-.035,.035)]});
+}
+
+// ---------- kamera & interaksi ----------
+let putar=0,miring=.62,zoom=1,mulai=performance.now(),tahan=new Map(),jarak=0;
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);tahan.set(e.pointerId,e)};
+c.onpointerup=c.onpointercancel=e=>{tahan.delete(e.pointerId);jarak=0};
+c.onpointermove=e=>{
+  const l=tahan.get(e.pointerId);if(!l)return;tahan.set(e.pointerId,e);
+  if(tahan.size==2){
+    const [a,b]=[...tahan.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    if(jarak)zoom=Math.max(.5,Math.min(5,zoom*d/jarak));jarak=d;
+  }else{
+    putar+=(e.clientX-l.clientX)*.008;
+    miring=Math.max(-.1,Math.min(1.45,miring+(e.clientY-l.clientY)*.006));
+  }
+};
+c.onwheel=e=>zoom=Math.max(.5,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));
+document.getElementById('ulang').onclick=()=>{mulai=performance.now();zoom=1;cobaPutar()};
+
+// ---------- gambar ----------
+function bingkai(now){
+  const T=(now-mulai)/1000,b=halus((T-2.2)/4.5);
+  kelopak.forEach(k=>hitungTabel(k,b));
+  const cy=Math.cos(putar+T*.18),sy=Math.sin(putar+T*.18),cx=Math.cos(miring),sx=Math.sin(miring);
+  const S=Math.min(W/3.5,H/4.3)*zoom;
+  const proyeksi=p=>{
+    const x=p[0]*cy-p[2]*sy,z=p[0]*sy+p[2]*cy,y=p[1]-.55;
+    const y2=y*cx-z*sx,z2=z*cx+y*sx,f=7/(7-z2);
+    return [W/2+x*S*f,H*.43-y2*S*f,z2,f];
+  };
+  g.setTransform(D,0,0,D,0,0);g.globalAlpha=1;
+  g.fillStyle='#050406';g.fillRect(0,0,W,H);
+  gambarSpark(now/1000,T);
+
+  const daftar=[];
+  for(const o of P){
+    let p,u,warnaKe=o.w,alfa=.9;
+    if(o.jenis==0){
+      p=titik(o.k,o.t,o.s,b);
+      u=titik(o.k,o.t+.04,o.s,b);
+      const v=titik(o.k,o.t,o.s+.15,b);
+      const a=[u[0]-p[0],u[1]-p[1],u[2]-p[2]],d=[v[0]-p[0],v[1]-p[1],v[2]-p[2]];
+      const nx=a[1]*d[2]-a[2]*d[1],ny=a[2]*d[0]-a[0]*d[2],nz=a[0]*d[1]-a[1]*d[0];
+      const terang=Math.abs(nx*.45+ny*.75+nz*.48)/(Math.hypot(nx,ny,nz)||1);
+      warnaKe=Math.min(4,Math.floor(terang*3.2+o.t*1.8));
+      if(o.t<.28&&Math.abs(o.s)<.75)warnaKe=5;       // leher bunga kehijauan
+      if(o.urat)warnaKe=o.t<.6?5:2;
+      if(o.tepi)warnaKe=4;
+      alfa=o.tepi?.95:.8;
+    }else{
+      if(o.jenis==1){p=o.p;u=[p[0]+o.arah[0]*.4,p[1]+o.arah[1]*.4,p[2]+o.arah[2]*.4]}
+      else{
+        const buka=campur(.3,1,b),q=t=>{const a=o.pos(t),e=o.geser||[0,0,0];return [a[0]*buka+e[0],a[1]+e[1],a[2]*buka+e[2]]};
+        p=q(o.t);u=q(o.t+.04);
+      }
+    }
+    const k=halus((T-o.tunda)/1.6);
+    if(k<1){
+      const geser=(q)=>q.map((n,i)=>campur(o.awal[i],n,k));
+      const baru=geser(p);u=[baru[0]+campur(.06,u[0]-p[0],k),baru[1]+(u[1]-p[1])*k,baru[2]+(u[2]-p[2])*k];p=baru;
+      alfa*=.25+.75*k;
+    }
+    const A=proyeksi(p),B=proyeksi(u);
+    daftar.push([A,B,warnaKe,o,alfa]);
+  }
+  daftar.sort((m,n)=>m[0][2]-n[0][2]);   // yang jauh digambar dulu
+
+  for(const [A,B,w,o,alfa] of daftar){
+    const img=sprite[w][o.kata],ang=Math.atan2(B[1]-A[1],B[0]-A[0]);
+    const h=S*A[3]*.075*o.uk/42,co=Math.cos(ang)*h*D,si=Math.sin(ang)*h*D;
+    g.setTransform(co,si,-si,co,A[0]*D,A[1]*D);
+    // selaput tipis supaya kelopak terlihat padat
+    if(o.jenis==0){g.globalAlpha=.09*alfa;g.fillStyle=warna[w];g.fillRect(-55,-22,110,44)}
+    g.globalAlpha=alfa;
+    g.drawImage(img,-img.width/2,-21);
+  }
+  requestAnimationFrame(bingkai);
+}
+requestAnimationFrame(bingkai);
+</script>
+</body>
+</html>
+(no newline at end of file)
